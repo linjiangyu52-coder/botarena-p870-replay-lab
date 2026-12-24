@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena Night Freight — sealed-bid duel arena</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="brand">
+    <div class="brand-mark">BA</div>
+    <div>
+      <h1>BotArena <span>Night Freight</span></h1>
+      <p>Sealed bids under the departure board. 30 orders, twice, seats swapped.</p>
+    </div>
+  </div>
+  <div class="seed-plate">
+    <label>Seed <input id="seedInput" value="42" size="8"></label>
+    <div class="hash-line">log hash <strong id="hashOut">—</strong></div>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button data-tab="arena" class="active">Arena · live duel</button>
+  <button data-tab="replay">Replay</button>
+  <button data-tab="league">Leaderboard</button>
+  <button data-tab="versions">Version lab</button>
+  <button data-tab="developer">Developer</button>
+</nav>
+
+<main>
+  <!-- 1 · Arena / live duel -->
+  <section id="tab-arena" class="panel active">
+    <div class="controls card">
+      <label>Bot A <select id="botA"></select></label>
+      <span class="versus">vs</span>
+      <label>Bot B <select id="botB"></select></label>
+      <button id="newDuelBtn" class="primary">Run duel</button>
+      <div class="transport">
+        <button id="backBtn" title="Step back">⏮ Back</button>
+        <button id="playBtn" title="Play or pause">▶ Play</button>
+        <button id="stepBtn" title="Step forward">Step ⏭</button>
+        <label class="speed">Speed
+          <select id="speedSel"><option value="900">slow</option><option value="450" selected>night</option><option value="160">express</option></select>
+        </label>
+      </div>
+    </div>
+    <div class="scoreboard">
+      <div class="bot-card" id="cardA"></div>
+      <div class="moment card" id="momentCard"></div>
+      <div class="bot-card" id="cardB"></div>
+    </div>
+    <div class="card">
+      <h2>Departure board — every order, both legs</h2>
+      <div class="board-wrap"><table id="boardTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 2 · Replay -->
+  <section id="tab-replay" class="panel">
+    <div class="controls card">
+      <label>Bot A <select id="replayBotA"></select></label>
+      <label>Bot B <select id="replayBotB"></select></label>
+      <label>Seed <input id="replaySeed" value="42" size="8"></label>
+      <button id="replayLoadBtn" class="primary">Open replay</button>
+      <div class="transport">
+        <button id="replayBackBtn">⏮ Back</button>
+        <button id="replayStepBtn">Step ⏭</button>
+        <input type="range" id="replayRange" min="0" max="60" value="0">
+      </div>
+    </div>
+    <div class="replay-plate card" id="replayPlate"></div>
+    <div class="card">
+      <h2>Why each order went the way it did</h2>
+      <ol id="replayWhy" class="why-list"></ol>
+    </div>
+  </section>
+
+  <!-- 3 · Leaderboard -->
+  <section id="tab-league" class="panel">
+    <div class="card">
+      <h2>Night league — round-robin, both seat orders</h2>
+      <p class="note">Every pair meets on seeds 11, 42 and 97; each duel already plays the
+      same 30 orders twice with seats swapped. League points: 3 per win, 1 per draw.</p>
+      <div class="board-wrap"><table id="leagueTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 4 · Version comparison -->
+  <section id="tab-versions" class="panel">
+    <div class="controls card">
+      <label>Version X <select id="versionX"></select></label>
+      <label>Version Y <select id="versionY"></select></label>
+      <button id="compareBtn" class="primary">Compare on identical nights</button>
+      <span class="note">Same three opponents (Sprint, Marge, Zufall-fix), same seeds 7 / 42 / 123.</span>
+    </div>
+    <div class="card" id="compareSummary"></div>
+    <div class="card">
+      <h2>Orders where the result changed</h2>
+      <div class="board-wrap"><table id="changedTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 5 · Developer page -->
+  <section id="tab-developer" class="panel">
+    <div class="dev-grid">
+      <div class="card">
+        <h2>The bot interface</h2>
+        <p>A bot is a JavaScript object with a <code>bid(state)</code> function. It sees only
+        what the brief allows — the order, the ceiling, its own remaining capacity, its seat —
+        and returns an integer bid or <code>null</code> to pass. The engine rejects any bid that
+        is not above cost (3 per unit), above the ceiling, or beyond remaining capacity.</p>
+        <pre class="code">export const myBot = {
+  id: "my-bot",
+  name: "My Bot",
+  blurb: "What it tries to do.",
+  bid(state) {
+    // state: { orderIndex, ordersLeft, size,
+    //          ceiling, cost, capacity, seat, seed }
+    if (state.capacity &lt; state.size) return null;
+    if (state.ceiling &lt;= state.cost) return null;
+    return state.cost + 2; // integer, or null to pass
+  },
+};</pre>
+        <p class="note">Add it to <code>BOTS</code> in <code>game/src/engine.js</code> and it appears
+        in every picker, the league and the version lab. Keep it deterministic: seed any
+        pseudo-randomness from <code>state.seed</code>, never from the clock.</p>
+        <h3>Built-in bots</h3>
+        <ul id="botList" class="bot-list"></ul>
+      </div>
+      <div class="card">
+        <h2>Duel log — JSON export / import</h2>
+        <p>Export the current duel as a full JSON log (seed, orders, both legs, hash),
+        or paste a log to import and replay it. Import re-hashes the contents and
+        refuses a log whose hash does not match.</p>
+        <div class="transport">
+          <button id="exportBtn" class="primary">Export current duel</button>
+          <button id="importBtn">Import from box</button>
+        </div>
+        <textarea id="logBox" rows="16" spellcheck="false"
+          placeholder="Exported duel log JSON appears here; paste one to import."></textarea>
+        <p id="logStatus" class="note"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Deterministic by construction: same seed + same two bots = byte-identical duel log.
+  Runs offline from its own files; no network requests.
+</footer>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
